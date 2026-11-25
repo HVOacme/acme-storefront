@@ -20,3 +20,10 @@ curl localhost:8080/healthz
 | `/version` | deployed version for release checks |
 
 Set PORT (default 8080) and APP_VERSION (default dev).
+
+## Deploy on HVO
+
+The repository root has an `hvo.yaml`. HVO builds the Dockerfile, deploys
+a small web workload, and uses `/healthz` for readiness and liveness.
+Register `https://gitlab.com/OpScaleSolutionACME/acme-poc.git` in the tenant
+portal; no platform credential is committed here.
