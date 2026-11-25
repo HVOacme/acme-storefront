@@ -3,5 +3,8 @@ type: web
 port: 8080
 health: /healthz
 size: small
+expose:
+  host: acme-poc.think-lab.opscale.ir
 env:
   NODE_ENV: production
+  APP_VERSION: "1.0.0"
