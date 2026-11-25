@@ -1,0 +1,7 @@
+name: acme-poc
+type: web
+port: 8080
+health: /healthz
+size: small
+env:
+  NODE_ENV: production
