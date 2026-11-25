@@ -8,6 +8,7 @@ No runtime dependencies: it uses the built-in http module.
 ```sh
 npm start
 curl localhost:8080/healthz
+npm test
 ```
 
 ## Endpoints
@@ -27,3 +28,12 @@ The repository root has an `hvo.yaml`. HVO builds the Dockerfile, deploys
 a small web workload, and uses `/healthz` for readiness and liveness.
 Register `https://gitlab.com/OpScaleSolutionACME/acme-poc.git` in the tenant
 portal; no platform credential is committed here.
+
+## Application lifecycle
+
+- **Startup:** listens on `PORT` (8080 in the image) and reports ready immediately.
+- **Liveness:** `GET /healthz` returns 200 while the process is up.
+- **Readiness:** `GET /readyz` returns 200, then 503 once shutdown starts.
+- **Shutdown:** SIGTERM/SIGINT stops new work, closes idle connections and exits 0; a 10s guard fails loudly if drain stalls.
+- **Release checks:** `GET /version` returns `APP_VERSION` so a rollout or rollback can be confirmed.
+- **Tests:** `npm test` runs the built-in `node:test` suite against a spawned process; no dependencies.
