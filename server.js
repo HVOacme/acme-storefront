@@ -1,4 +1,7 @@
-import http from 'node:http';
+'use strict';
+// CommonJS on purpose: HVO's Node auto-instrumentation hooks require(); ES
+// module imports bypass it, so an ESM server produces no traces.
+const http = require('node:http');
 
 const port = Number(process.env.PORT || 8080);
 const version = process.env.APP_VERSION || 'dev';
