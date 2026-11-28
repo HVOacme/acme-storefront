@@ -71,7 +71,7 @@ function page(res) {
     } catch (e) {
       line = '<span class="bad">network error</span> ' + path;
     }
-    log.innerHTML = (log.textContent === 'Nothing yet.' ? '' : log.innerHTML + '\n') + line;
+    log.innerHTML = (log.textContent === 'Nothing yet.' ? '' : log.innerHTML + '\\n') + line;
   }
 </script>
 </body>
