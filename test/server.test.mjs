@@ -84,3 +84,17 @@ test('the snippet escapes HVO config safely', async () => {
     await new Promise((resolve) => child.once('exit', resolve));
   }
 });
+
+test('the page\'s own script is valid JavaScript', async () => {
+  const { child, base } = await start();
+  try {
+    const html = await (await fetch(`${base}/`, { headers: { accept: 'text/html' } })).text();
+    const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
+    assert.ok(scripts.length > 0);
+    const vm = await import('node:vm');
+    for (const code of scripts) new vm.Script(code); // throws on a syntax error
+  } finally {
+    child.kill('SIGTERM');
+    await new Promise((resolve) => child.once('exit', resolve));
+  }
+});
