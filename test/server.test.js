@@ -48,3 +48,39 @@ test('SIGTERM drains and exits cleanly', async () => {
   const [code] = await new Promise((resolve) => child.once('exit', (...args) => resolve(args)));
   assert.equal(code, 0);
 });
+
+test('browsers get a page with HVO\'s snippet only when HVO configured it', async () => {
+  const { child, base } = await start();
+  try {
+    const html = await (await fetch(`${base}/`, { headers: { accept: 'text/html' } })).text();
+    assert.match(html, /<title>ACME PoC<\/title>/);
+    assert.doesNotMatch(html, /HVO_RUM/);
+    assert.equal((await fetch(`${base}/api/ping`)).status, 200);
+    assert.equal((await fetch(`${base}/api/fail`)).status, 502);
+  } finally {
+    child.kill('SIGTERM');
+    await new Promise((resolve) => child.once('exit', resolve));
+  }
+});
+
+test('the snippet escapes HVO config safely', async () => {
+  const port = 19000 + Math.floor(Math.random() * 1000);
+  const child = spawn(process.execPath, ['server.js'], {
+    cwd: new URL('..', import.meta.url),
+    env: { ...process.env, PORT: String(port), HVO_RUM_TOKEN: 'tok</script><script>alert(1)</script>',
+      HVO_RUM_COLLECT_URL: 'https://api.nalyx.dev/api/tenant/v1/rum/collect', HVO_RUM_SCRIPT_URL: 'https://portal.nalyx.dev/hvo-rum.js' },
+    stdio: 'ignore'
+  });
+  try {
+    let html = '';
+    for (let i = 0; i < 50 && !html; i++) {
+      try { html = await (await fetch(`http://127.0.0.1:${port}/`, { headers: { accept: 'text/html' } })).text(); } catch { await wait(50); }
+    }
+    assert.match(html, /window\.HVO_RUM = /);
+    assert.match(html, /src="https:\/\/portal\.nalyx\.dev\/hvo-rum\.js"/);
+    assert.doesNotMatch(html, /<\/script><script>alert/);
+  } finally {
+    child.kill('SIGTERM');
+    await new Promise((resolve) => child.once('exit', resolve));
+  }
+});
