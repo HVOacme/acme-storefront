@@ -1,10 +1,10 @@
-name: acme-poc
+name: acme-storefront
 type: web
 port: 8080
 health: /healthz
 size: small
 expose:
-  host: acme-poc.nalyx.dev
+  host: acme-storefront.nalyx.dev
 observe:
   language: nodejs   # HVO auto-instruments Node with OpenTelemetry: traces with no code
   rum: true          # browser telemetry; the page at / loads HVO's snippet
