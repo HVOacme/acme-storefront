@@ -10,5 +10,7 @@ observe:
   rum: true          # browser telemetry; the page at / loads HVO's snippet
   sessions: true     # session replay, watched in the HVO portal (inputs masked)
 env:
+  API_URL: https://api-acme.nalyx.dev   # the ACME API (orders, PostgreSQL)
+  DEMO_TRAFFIC: "1"                     # light steady traffic for the demo
   NODE_ENV: production
   APP_VERSION: "1.0.0"

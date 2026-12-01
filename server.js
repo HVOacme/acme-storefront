@@ -51,6 +51,8 @@ function page(res) {
     <div class="k">Try it</div>
     <p>Each button calls the API. Requests show up in HVO as traces; slow and failing ones become insights you can open with their logs, trace and this session's replay.</p>
     <div class="row">
+      <button onclick="call('/api/orders', 'POST')">Place order</button>
+      <button onclick="call('/api/orders')">Latest orders</button>
       <button onclick="call('/api/ping')">Ping API</button>
       <button class="slow" onclick="call('/api/slow')">Slow request</button>
       <button class="fail" onclick="call('/api/fail')">Failing request</button>
@@ -59,15 +61,20 @@ function page(res) {
   <div class="card"><div class="k">Responses</div><div id="log">Nothing yet.</div></div>
 </main>
 <script>
-  async function call(path) {
+  async function call(path, method) {
     const log = document.getElementById('log');
     const t0 = performance.now();
     let line;
     try {
-      const res = await fetch(path);
+      const res = await fetch(path, { method: method || 'GET' });
       const ms = Math.round(performance.now() - t0);
       const cls = res.ok ? (ms > 800 ? 'warn' : 'ok') : 'bad';
-      line = '<span class="' + cls + '">' + res.status + '</span> ' + path + ' · ' + ms + ' ms';
+      let extra = '';
+      if (path === '/api/orders') {
+        const body = await res.json().catch(() => ({}));
+        extra = body.item ? ' · ordered ' + body.qty + ' × ' + body.item : (body.total !== undefined ? ' · ' + body.total + ' orders so far' : '');
+      }
+      line = '<span class="' + cls + '">' + res.status + '</span> ' + (method || 'GET') + ' ' + path + ' · ' + ms + ' ms' + extra.replace(/[&<>]/g, '');
     } catch (e) {
       line = '<span class="bad">network error</span> ' + path;
     }
@@ -83,6 +90,23 @@ function json(res, status, body) {
   res.end(JSON.stringify(body));
 }
 
+const apiURL = (process.env.API_URL || '').replace(/\/$/, '');
+
+async function orders(req, res) {
+  if (!apiURL) return json(res, 503, { error: 'API_URL not set' });
+  try {
+    if (req.method === 'POST') {
+      const r = await fetch(apiURL + '/orders', { method: 'POST', signal: AbortSignal.timeout(5000) });
+      return json(res, r.status, await r.json().catch(() => ({})));
+    }
+    const r = await fetch(apiURL + '/orders', { signal: AbortSignal.timeout(5000) });
+    return json(res, r.status, await r.json().catch(() => ({})));
+  } catch (e) {
+    console.error('error: orders API unreachable: ' + e.message);
+    return json(res, 502, { error: 'orders API unreachable' });
+  }
+}
+
 const server = http.createServer((req, res) => {
   const path = (req.url || '/').split('?')[0];
   if (path === '/healthz') return json(res, 200, { status: 'ok' });
@@ -93,6 +117,9 @@ const server = http.createServer((req, res) => {
     if ((req.headers.accept || '').includes('text/html')) return page(res);
     return json(res, 200, { name: 'acme-poc', version });
   }
+  // Orders live in the ACME API (its own PostgreSQL). The call goes from this
+  // server to the API, so one trace spans both apps.
+  if (path === '/api/orders') return void orders(req, res);
   // Demo endpoints that give HVO's insights something real to show.
   if (path === '/api/ping') return json(res, 200, { pong: true, version });
   if (path === '/api/slow') {
@@ -120,3 +147,20 @@ function shutdown(signal) {
 process.on('SIGTERM', () => shutdown('SIGTERM'));
 process.on('SIGINT', () => shutdown('SIGINT'));
 server.listen(port, '0.0.0.0', () => console.log('acme-poc ' + version + ' listening on ' + port));
+
+// DEMO_TRAFFIC keeps the demo alive: a light, steady mix of normal, slow and
+// failing requests through this server (and on to the API), so HVO's
+// overview, insights and traces always have something to show.
+if (process.env.DEMO_TRAFFIC === '1') {
+  let tick = 0;
+  const self = 'http://127.0.0.1:' + port;
+  const hit = (p, method) => fetch(self + p, { method: method || 'GET', signal: AbortSignal.timeout(8000) }).catch(() => {});
+  setInterval(() => {
+    tick++;
+    hit('/api/orders', 'POST');
+    hit('/api/orders');
+    hit('/api/ping');
+    if (tick % 5 === 0) hit('/api/slow');
+    if (tick % 15 === 0) hit('/api/fail');
+  }, 60000).unref();
+}
