@@ -9,7 +9,8 @@
 const http = require('node:http');
 
 const port = Number(process.env.PORT || 8080);
-const version = process.env.APP_VERSION || 'dev';
+// The release's commit, which HVO passes as service.version; APP_VERSION wins.
+const version = process.env.APP_VERSION || (/(?:^|,)service\.version=([^,]+)/.exec(process.env.OTEL_RESOURCE_ATTRIBUTES || '') || [])[1] || 'dev';
 const apiURL = (process.env.API_URL || '').replace(/\/$/, '');
 let ready = true;
 
