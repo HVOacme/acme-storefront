@@ -13,3 +13,8 @@ env:
   API_URL: https://api-acme.nalyx.dev   # the ACME API (orders, PostgreSQL)
   DEMO_TRAFFIC: "1"                     # light steady traffic for the demo
   NODE_ENV: production
+
+# A tag (prod-YYYYMMDD-HHMM) and release page in this repository for each
+# production release; deployments show in GitHub too (on by default).
+git:
+  releases: true
